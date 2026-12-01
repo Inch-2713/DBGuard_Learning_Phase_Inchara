@@ -1,5 +1,5 @@
 [README.md](https://github.com/user-attachments/files/35698075/README.md)
-# DBGuard_Learning_Phase_[YourName]
+# DBGuard_Learning_Phase_Inchara
 
 Learning-stage work for **DBGuard**, focused on how databases handle multiple transactions running at the same time while keeping data consistent. The goal is to move beyond definitions and observe real behaviour: atomicity, locking, blocked transactions, deadlocks and isolation levels.
 
