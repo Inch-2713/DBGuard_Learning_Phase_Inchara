@@ -113,3 +113,22 @@ Detection and recovery:
 | Complexity                   | Simple                 | More complex                       |
 | Fairness                     | Arrival-order fairness | May favour high-weight transaction |
 | Performance under contention | Can be inefficient     | Can improve throughput             |
+
+---
+
+# Part 2: SQLite – Transactions and Atomicity
+
+## Comparison of Both Experiments: Transactions vs. No Transactions
+
+**Experiment 1 – With a transaction:** In this experiment, a transaction was used to perform the database operations. When a failure occurred, the transaction was rolled back, which means all the changes made during that transaction were undone. The database returned to its original state, ensuring that no incomplete or partial changes were saved.
+
+![Experiment 1: rollback restores balances](screenshots/SQLite_exp_1.png)
+
+**Experiment 2 – Without a transaction:** In this experiment, the operations were performed without a transaction. When a failure occurred, the changes made before the failure remained in the database, while the remaining operations were not completed. This resulted in a partially updated database, which could lead to inconsistent data.
+
+![Experiment 2: failure without a transaction](screenshots/SQLite_exp_2.png)
+
+## Why Transactions Are Necessary for Atomicity
+
+Transactions are necessary to maintain **atomicity**, one of the ACID properties. Atomicity ensures that a transaction is treated as a single unit of work: either all operations are completed successfully (`COMMIT`), or none of them are applied (`ROLLBACK`). This prevents partial updates and helps maintain database consistency even when failures occur.
+
