@@ -23,7 +23,7 @@ DBGuard_Learning_Phase_[YourName]/
 | Concept notes (ACID, transaction states, 2PL, deadlocks, isolation levels) | Done |
 | Summary: ACID, lock scheduling, CATS vs FIFO | Done |
 | SQLite: transactions and atomicity (`transactions.py`) | Done |
-| PostgreSQL: blocking and lock investigation (`locking.sql`) | Not started |
+| PostgreSQL: blocking and lock investigation (`locking.sql`) | In progress |
 | PostgreSQL: deadlock and transaction schedule (`deadlock.sql`) | Not started |
 | PostgreSQL: isolation levels (`isolation_levels.sql`) | Not started |
 
