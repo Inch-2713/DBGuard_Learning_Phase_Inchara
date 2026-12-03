@@ -136,7 +136,7 @@ Transactions are necessary to maintain **atomicity**, one of the ACID properties
 
 # Part 3: PostgreSQL Lock Investigation – Observations
 
-## Task Description
+## Setup
 
 ![Setup](screenshots/setup.png)
 
