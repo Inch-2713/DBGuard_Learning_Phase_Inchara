@@ -3,9 +3,7 @@
 SELECT pg_backend_pid() AS my_pid;
 
 
-
 -- STEP 2: Observe how locks work
-
 
 -- SESSION 1: start a transaction and update item 1. Without COMMIT.
 BEGIN;

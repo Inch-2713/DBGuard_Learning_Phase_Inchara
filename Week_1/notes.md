@@ -234,3 +234,102 @@ Transactions are necessary to maintain **atomicity**, one of the ACID properties
 When Session 1 ran `UPDATE` on `item_id = 1` inside a transaction, it modified the row and took an exclusive lock on its own transaction ID (699). Session 2 tried to update the same row, and PostgreSQL saw that the row had been changed by a still-uncommitted transaction. Session 2 therefore had to wait for transaction 699 to finish, which it does by requesting a `ShareLock` on that transaction ID. That request stayed ungranted (`granted = f`) until Session 1 committed.
 
 `pg_stat_activity` showed who was waiting and the wait event, `pg_blocking_pids()` identified which process was the blocker, and `pg_locks` showed which locks were involved. 
+
+---
+
+# Part 4: PostgreSQL Deadlock Analysis
+---
+
+## Setup
+
+![Setup](screenshots/setup.png)
+
+---
+
+## 1. Exact Deadlock Error Message
+
+The error was returned to Session 2 (PID 61) on its second `UPDATE`:
+
+![Session 2: BEGIN, UPDATEs and deadlock error (PID 61)](screenshots/deadlock_error.png)
+
+---
+
+## 2. Which Transaction Was Aborted?
+
+Session 2 – PID 61, transaction 710 was aborted.
+
+Evidence from the screenshot:
+
+- The error was raised in PID 61's terminal.
+- The psql prompt changed from `postgres=*#` (transaction in progress) to `postgres=!#`, which means the transaction is now in an aborted state. It can only be ended with `ROLLBACK`.
+- All work done by transaction 710 (`stock - 1` on item 2) is discarded.
+
+Session 1 – PID 54, transaction 709 was not aborted. Once PID 61 was cancelled and released its lock on item 2, PID 54's pending `UPDATE` on item 2 went through and it was able to `COMMIT` successfully:
+
+![Session 1: BEGIN, UPDATEs and COMMIT (PID 54)](screenshots/surviving_ses_commit.png)
+
+---
+
+## 3. Why Did PostgreSQL Have to Abort One Transaction?
+
+A deadlock is a circular wait: each transaction holds a lock the other one needs, and neither can continue until the other finishes. Because neither will ever release its lock voluntarily (locks are held until `COMMIT` or `ROLLBACK`), the wait would last forever.
+
+In this case:
+
+- PID 54 (txn 709) holds the row lock on `item_id = 1` and is waiting for the row lock on `item_id = 2`.
+- PID 61 (txn 710) holds the row lock on `item_id = 2` and is waiting for the row lock on `item_id = 1`.
+
+This matches the `DETAIL` lines of the error:
+
+- Process 61 waits for ShareLock on transaction 709; blocked by process 54.
+- Process 54 waits for ShareLock on transaction 710; blocked by process 61.
+
+PostgreSQL does not check for deadlocks on every lock request, since that would be expensive. Instead, when a session has been waiting longer than `deadlock_timeout` (default 1 second), the server looks for a cycle in the wait-for relationships.
+
+The result is that one transaction is sacrificed so the other can make progress, instead of both hanging forever.
+
+---
+
+## Step 5: Trace the Deadlock Using a Transaction Schedule
+
+| Step | Session 1 (PID 54, txn 709) | Session 2 (PID 61, txn 710) |
+|------|-----------------------------|-----------------------------|
+| 1 | `BEGIN;` | |
+| 2 | `UPDATE inventory SET stock = stock - 1 WHERE item_id = 1;` → locks item 1 (`UPDATE 1`) | |
+| 3 | | `BEGIN;` |
+| 4 | | `UPDATE inventory SET stock = stock - 1 WHERE item_id = 2;` → locks item 2 (`UPDATE 1`) |
+| 5 | `UPDATE inventory SET stock = stock - 1 WHERE item_id = 2;` → requests item 2, held by PID 61 → WAIT | |
+| 6 | (still waiting) | `UPDATE inventory SET stock = stock - 1 WHERE item_id = 1;` → requests item 1, held by PID 54 → WAIT (circular wait formed) |
+| 7 | (still waiting) | After `deadlock_timeout` (1s): `ERROR: deadlock detected`, transaction 710 aborted (prompt becomes `postgres=!#`) |
+| 8 | Lock on item 2 is released, so the `UPDATE` on item 2 completes (`UPDATE 1`) | `ROLLBACK;` (required to leave the aborted state) |
+| 9 | `COMMIT;` → success | |
+
+
+### How this sequence leads to a deadlock
+
+1. Session 1 locks item 1; Session 2 locks item 2. There is no conflict now, because they use different rows.
+2. Session 1 then asks for item 2, which Session 2 holds, so it must wait.
+3. Session 2 then asks for item 1, which Session 1 holds, so it must wait as well.
+4. Now Session 1 is waiting on Session 2, and Session 2 is waiting on Session 1. This is a cycle (circular wait) and neither can ever proceed.
+5. PostgreSQL's deadlock detector finds the cycle, aborts one transaction (Session 2 / PID 61) and lets the other (Session 1 / PID 54) complete.
+
+The root cause is that the two transactions acquired locks on the same rows in opposite order (1→2 versus 2→1).
+
+---
+
+## Verification: Final Data State
+
+After the deadlock was resolved, the table was queried:
+
+![Final inventory state after deadlock resolution](screenshots/final_inventory_state.png)
+
+Each item's stock went down by exactly 1. That reflects only the committed transaction from Session 1 (PID 54). Session 2's updates were rolled back automatically when it was aborted, so they had no effect on the data. This confirms PostgreSQL kept the data consistent.
+
+---
+
+## How to Prevent This Deadlock
+
+- Always lock rows in a consistent order (e.g., ascending `item_id`) in every transaction. If both sessions had updated item 1 first and item 2 second, the second session would simply wait for the first to commit, with no cycle.
+- Keep transactions short to reduce the window in which locks are held.
+
+---
