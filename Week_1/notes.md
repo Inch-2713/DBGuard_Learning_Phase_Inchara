@@ -144,14 +144,14 @@ Transactions are necessary to maintain **atomicity**, one of the ACID properties
 
 ## 1. Setting Up the Two Sessions
 
-![Session 1: BEGIN and UPDATE without commit (PID 54)](screenshots/ses_1_update_.png)
+![Session 1: BEGIN and UPDATE without commit (PID 54)](screenshots/ses_1_update.png)
 
 **Observation:**
 - Session 1 has backend PID 54.
 - `UPDATE 1` confirms the row for `item_id = 1` was modified.
 - The prompt `postgres=*#` shows the transaction is still open (uncommitted), so Session 1 is holding a lock on that row.
 
-![Session 2: UPDATE hangs while waiting (PID 61)](screenshots/ses_2_waiting_.png)
+![Session 2: UPDATE hangs while waiting (PID 61)](screenshots/ses_2_waiting.png)
 
 **Observation:**
 - Session 2 has backend PID 61.
@@ -175,7 +175,7 @@ Transactions are necessary to maintain **atomicity**, one of the ACID properties
 ![pg_blocking_pids output: PID 61 blocked by PID 54](screenshots/pg_blocking_pids.png)
 
 **Observation:**
-- Only one row is returned: **waiting PID 61** is blocked by **PID 54**.
+- Only one row is returned: waiting PID 61 is blocked by PID 54.
 - The waiting query is Session 2's `UPDATE inventory SET stock = stock - 1 WHERE item_id = 1;`.
 
 ### 2.3 pg_locks
@@ -184,9 +184,9 @@ Transactions are necessary to maintain **atomicity**, one of the ACID properties
 
 **Observation:**
 - Both sessions hold `RowExclusiveLock` on the `inventory` table and `inventory_pkey` index. This is the normal table-level lock taken by `UPDATE`, and these locks **do not conflict** with each other.
-- Each transaction holds an `ExclusiveLock` on its **own transaction ID** (PID 54 → **699**, PID 61 → **700**). Every transaction does this.
+- Each transaction holds an `ExclusiveLock` on its own transaction ID (PID 54 → 699, PID 61 → 700). Every transaction does this.
 - PID 61 holds a `tuple` `ExclusiveLock` on `inventory`, meaning it is first in the queue for the row that PID 54 already modified.
-- **The key row:** PID 61 is requesting a `ShareLock` on `transactionid 699` with `granted = f`. This is the lock it is waiting for. Transaction 699 belongs to PID 54, which holds the `ExclusiveLock` on it, so PID 61 can only proceed when PID 54 commits or rolls back.
+- The key row: PID 61 is requesting a `ShareLock` on `transactionid 699` with `granted = f`. This is the lock it is waiting for. Transaction 699 belongs to PID 54, which holds the `ExclusiveLock` on it, so PID 61 can only proceed when PID 54 commits or rolls back.
 
 ### 2.4 Waiting query vs. blocking query
 
@@ -215,7 +215,7 @@ Transactions are necessary to maintain **atomicity**, one of the ACID properties
 ![Final data after both commits: stock = 98](screenshots/after_commit.png)
 
 **Observation:**
-- After Session 2 commits, `item_id = 1` (Keyboard) shows **stock = 98**.
+- After Session 2 commits, `item_id = 1` (Keyboard) shows stock = 98.
 - Both decrements were applied one after the other. Neither update was lost.
 
 ---
