@@ -1,12 +1,4 @@
-# Part 1: Summary – Database Transactions and Lock Scheduling
-
-ACID stands for Atomicity, Consistency, Isolation, and Durability. These properties ensure that database transactions are executed correctly. Atomicity means that either all operations of a transaction are completed or none of them are. Consistency ensures that the database remains valid after a transaction. Isolation prevents concurrently executing transactions from interfering with each other, and Durability ensures that committed changes are saved permanently. When multiple transactions try to access the same data, databases use locks to control access. Shared locks allow multiple transactions to read the same data, whereas exclusive locks allow only one transaction to modify it. If a transaction requests a lock that is already held by another transaction, it must wait until the lock is released. The database uses locking protocols such as Strict Two-Phase Locking (Strict 2PL) to maintain correctness.
-
-When multiple transactions are waiting for the same lock, a scheduling policy determines which transaction gets the lock next. FIFO (First In, First Out) follows the arrival order, meaning the transaction that starts waiting first is prioritiesed first. However, FIFO does not consider how many other transactions are blocked by a particular transaction. CATS (Contention-Aware Transaction Scheduling) improves upon FIFO by assigning scheduling weights based on the number of other transactions a waiting transaction is blocking. It prioritizes the transaction whose progress can unblock the largest number of other transactions. This helps reduce the overall blocking impact and can improve throughput, especially when there is high contention in the database.
-
----
-
-# Concept Notes
+# Part 1: Concept Notes
 
 ## Transactions
 
@@ -116,7 +108,15 @@ Detection and recovery:
 
 ---
 
-# Part 2: SQLite – Transactions and Atomicity
+# Part 2: Summary – Database Transactions and Lock Scheduling
+
+ACID stands for Atomicity, Consistency, Isolation, and Durability. These properties ensure that database transactions are executed correctly. Atomicity means that either all operations of a transaction are completed or none of them are. Consistency ensures that the database remains valid after a transaction. Isolation prevents concurrently executing transactions from interfering with each other, and Durability ensures that committed changes are saved permanently. When multiple transactions try to access the same data, databases use locks to control access. Shared locks allow multiple transactions to read the same data, whereas exclusive locks allow only one transaction to modify it. If a transaction requests a lock that is already held by another transaction, it must wait until the lock is released. The database uses locking protocols such as Strict Two-Phase Locking (Strict 2PL) to maintain correctness.
+
+When multiple transactions are waiting for the same lock, a scheduling policy determines which transaction gets the lock next. FIFO (First In, First Out) follows the arrival order, meaning the transaction that starts waiting first is prioritiesed first. However, FIFO does not consider how many other transactions are blocked by a particular transaction. CATS (Contention-Aware Transaction Scheduling) improves upon FIFO by assigning scheduling weights based on the number of other transactions a waiting transaction is blocking. It prioritizes the transaction whose progress can unblock the largest number of other transactions. This helps reduce the overall blocking impact and can improve throughput, especially when there is high contention in the database.
+
+---
+
+# Part 3: SQLite – Transactions and Atomicity
 
 ## Comparison of Both Experiments: Transactions vs. No Transactions
 
@@ -134,7 +134,7 @@ Transactions are necessary to maintain **atomicity**, one of the ACID properties
 
 ---
 
-# Part 3: PostgreSQL Lock Investigation – Observations
+# Part 4: PostgreSQL Lock Investigation – Observations
 
 ## Setup
 
@@ -237,8 +237,7 @@ When Session 1 ran `UPDATE` on `item_id = 1` inside a transaction, it modified t
 
 ---
 
-# Part 4: PostgreSQL Deadlock Analysis
----
+# Part 5: PostgreSQL Deadlock Analysis
 
 ## Setup
 
@@ -290,7 +289,7 @@ The result is that one transaction is sacrificed so the other can make progress,
 
 ---
 
-## Step 5: Trace the Deadlock Using a Transaction Schedule
+## Trace the Deadlock Using a Transaction Schedule
 
 | Step | Session 1 (PID 54, txn 709) | Session 2 (PID 61, txn 710) |
 |------|-----------------------------|-----------------------------|
@@ -333,3 +332,241 @@ Each item's stock went down by exactly 1. That reflects only the committed trans
 - Keep transactions short to reduce the window in which locks are held.
 
 ---
+
+# Part 6: PostgreSQL Isolation Level Experiments
+
+## Setup
+
+![Setup](screenshots/setup.png)
+
+---
+
+## Part A: Deadlock Under Both Isolation Levels
+
+Two separate `psql` sessions were opened against the same database:
+
+| Session | Backend PID | Role in the experiment |
+|---------|-------------|------------------------|
+| Session 1 | 127 | Locks item 1 first, then requests item 2 (survivor) |
+| Session 2 | 134 | Locks item 2 first, then requests item 1 (victim) |
+
+Both sessions update the same two rows in opposite order, which is the classic recipe for a deadlock. The experiment was repeated once under each isolation level.
+
+### A1. READ COMMITTED
+
+Exact error message (returned to Session 2, PID 134):
+
+
+![Session 2: BEGIN, UPDATEs and deadlock error under READ COMMITTED (PID 134)](screenshots/deadlock_read_committed.png)
+
+Transaction schedule:
+
+| Step | Session 1 (PID 127, txn 714) | Session 2 (PID 134, txn 715) |
+|------|------------------------------|------------------------------|
+| 1 | BEGIN | |
+| 2 | Lock item 1 | |
+| 3 | | BEGIN |
+| 4 | | Lock item 2 |
+| 5 | Request item 2 (WAIT) | |
+| 6 | | Request item 1 (WAIT), circular wait formed |
+| 7 | | Deadlock detected, transaction 715 aborted |
+| 8 | Lock on item 2 released, request completes | ROLLBACK |
+
+Result: Session 2 (PID 134, txn 715) was aborted. Session 1 (PID 127, txn 714) was allowed to continue.
+
+### A2. REPEATABLE READ
+
+Exact error message (returned to Session 2, PID 134):
+
+![Session 2: BEGIN, UPDATEs and deadlock error under REPEATABLE READ (PID 134)](screenshots/deadlock_repeatable_read.png)
+
+Transaction schedule:
+
+| Step | Session 1 (PID 127, txn 719) | Session 2 (PID 134, txn 720) |
+|------|------------------------------|------------------------------|
+| 1 | BEGIN | |
+| 2 | Lock item 1 | |
+| 3 | | BEGIN |
+| 4 | | Lock item 2 |
+| 5 | Request item 2 (WAIT) | |
+| 6 | | Request item 1 (WAIT), circular wait formed |
+| 7 | | Deadlock detected, transaction 720 aborted |
+| 8 | Lock on item 2 released, request completes | ROLLBACK |
+
+Result: Session 2 (PID 134, txn 720) was aborted. Session 1 (PID 127, txn 719) was allowed to continue.
+
+### A3. Comparison and Explanation
+
+| | READ COMMITTED | REPEATABLE READ |
+|---|---|---|
+| Deadlock occurs? | Yes | Yes |
+| Aborted session | PID 134 (txn 715) | PID 134 (txn 720) |
+| Surviving session | PID 127 (txn 714) | PID 127 (txn 719) |
+
+The isolation level doesn't affect deadlocks. This is because deadlocks happen when transactions lock rows in different orders and end up waiting for each other. Both isolation levels keep these locks until the transaction finishes. So, even under READ COMMITTED or REPEATABLE READ, the same deadlock can occur, and PostgreSQL breaks it by aborting one of the transactions.
+
+Isolation levels control what a transaction can see when it reads. Locks control who can write a row at a time. Deadlocks belong to the second group.
+
+---
+
+## Part B: Non-Repeatable Reads
+
+A non-repeatable read happens when a transaction reads the same row twice and gets different values, because another transaction committed a change in between.
+
+In this experiment, Session 1 reads the stock of item 1 twice inside one transaction. Between the two reads, Session 2 changes that stock to 50 and commits.
+
+### B1. READ COMMITTED: non-repeatable read occurs
+
+![Session 1: two reads of item 1 return 100 then 50 under READ COMMITTED](screenshots/non_repeatable_read_committed.png)
+
+| Step | Session 1 (reader) | Session 2 (writer, not in screenshot) |
+|------|--------------------|---------------------------------------|
+| 1 | BEGIN | |
+| 2 | Read stock of item 1 → 100 | |
+| 3 | | Update stock of item 1 to 50 and commit |
+| 4 | Read stock of item 1 again → 50 | |
+| 5 | COMMIT | |
+
+The same read inside one transaction returned 100, then 50. This is a non-repeatable read.
+
+### B2. REPEATABLE READ: non-repeatable read is prevented
+
+![Session 1: two reads of item 1 return 100 and 100 under REPEATABLE READ, then 50 after COMMIT](screenshots/non_repeatable_repeatable_read.png)
+
+| Step | Session 1 (reader) | Session 2 (writer, not in screenshot) |
+|------|--------------------|---------------------------------------|
+| 1 | BEGIN | |
+| 2 | Read stock of item 1 → 100 | |
+| 3 | | Update stock of item 1 to 50 and commit |
+| 4 | Read stock of item 1 again → 100 (unchanged) | |
+| 5 | COMMIT | |
+| 6 | Read stock of item 1 in a new transaction → 50 | |
+
+Inside the transaction both reads returned 100. After the commit, a fresh read returned 50, which shows Session 2's update really was committed and that the transaction was simply reading from its own older snapshot.
+
+### Explanation
+
+- Under READ COMMITTED, every statement gets a new snapshot of the committed data, so the second read sees Session 2's committed change.
+- Under REPEATABLE READ, the transaction takes one snapshot at its first query and uses it for the whole transaction, so later reads keep returning the same value no matter what other transactions commit.
+
+---
+
+## Part C: Phantom Reads
+
+A phantom read happens when a transaction runs the same range query twice and gets a different set of rows, because another transaction added (or removed) matching rows and committed in between.
+
+In this experiment, Session 1 lists all items with stock between 50 and 150 twice inside one transaction. Between the two reads, Session 2 adds a new item (item 6, Speaker, stock 75) and commits.
+
+### C1. READ COMMITTED: phantom read occurs
+
+![Session 1: range query returns 3 rows, then 4 rows (new row Speaker) under READ COMMITTED](screenshots/phantom_read_committed.png)
+
+| Step | Session 1 (reader) | Session 2 (writer, not in screenshot) |
+|------|--------------------|---------------------------------------|
+| 1 | BEGIN | |
+| 2 | Read items with stock 50 to 150 → 3 rows (Keyboard, Mouse, Monitor) | |
+| 3 | | Add item 6 (Speaker, 75) and commit |
+| 4 | Read the same range again → 4 rows, new row Speaker has appeared | |
+| 5 | COMMIT | |
+
+### C2. REPEATABLE READ: phantom read is prevented
+
+![Session 1: range query returns 3 rows both times under REPEATABLE READ, 4 rows after COMMIT](screenshots/phantom_repeatable_read.png)
+
+| Step | Session 1 (reader) | Session 2 (writer, not in screenshot) |
+|------|--------------------|---------------------------------------|
+| 1 | BEGIN | |
+| 2 | Read items with stock 50 to 150 → 3 rows (Keyboard, Mouse, Monitor) | |
+| 3 | | Add item 6 (Speaker, 75) and commit |
+| 4 | Read the same range again → 3 rows (no Speaker) | |
+| 5 | COMMIT | |
+| 6 | Read the same range in a new transaction → 4 rows, now includes Speaker | |
+
+### Explanation
+
+The same snapshot rules explain this result. Under READ COMMITTED each statement sees the latest committed data, so the newly added row appears (a phantom). Under REPEATABLE READ the snapshot was fixed at the first query, so the row added afterwards stays invisible until the transaction ends.
+
+---
+
+## Summary of All Observations
+
+| Experiment | READ COMMITTED | REPEATABLE READ |
+|------------|----------------|-----------------|
+| Deadlock (opposite lock order) | Occurs, PID 134 aborted | Occurs, PID 134 aborted |
+| Non-repeatable read | Occurs (100 → 50) | Prevented (100 → 100) |
+| Phantom read | Occurs (3 rows → 4 rows) | Prevented (3 rows → 3 rows) |
+
+---
+
+## Isolation Level Comparison: Anomalies and Behaviour
+
+| Anomaly / Behaviour | READ COMMITTED | REPEATABLE READ |
+|---------------------|----------------|-----------------|
+| Dirty read | Not possible | Not possible |
+| Non-repeatable read | Possible | Not possible |
+| Phantom read | Possible | Not possible |
+| Deadlock | Possible | Possible |
+
+--- 
+
+## How This Relates to PostgreSQL's Isolation Guarantees
+
+- PostgreSQL uses MVCC (multi-version concurrency control), which allows multiple transactions to access data without unnecessarily blocking each other. Readers usually don't block writers, and writers don't block readers.
+- READ COMMITTED: Each query gets a fresh view of the latest committed data. It prevents dirty reads but allows non-repeatable reads and phantom reads.
+- REPEATABLE READ: A transaction keeps using the same snapshot throughout its execution. This prevents dirty reads, non-repeatable reads and phantom reads in PostgreSQL.
+- Deadlocks: Both isolation levels can have deadlocks because they happen when transactions hold locks and wait for each other.
+
+---
+
+# Commands and SQL Queries Used
+
+## Docker and psql
+
+| Purpose | Command |
+|---------|---------|
+| Start PostgreSQL in Docker | `docker run --name pg-db -e POSTGRES_PASSWORD=secret -d postgres` |
+| Open a psql session (one per terminal) | `docker exec -it pg-db psql -U postgres` |
+| View server log (deadlock report) | `docker logs pg-db --tail 30` |
+
+## Setup
+
+| Purpose | Query |
+|---------|-------|
+| Create the table | `CREATE TABLE inventory (item_id INT PRIMARY KEY, item_name TEXT NOT NULL, stock INT NOT NULL CHECK (stock >= 0));` |
+| Insert sample data | `INSERT INTO inventory (item_id, item_name, stock) VALUES (1, 'Keyboard', 100), (2, 'Mouse', 80), (3, 'Monitor', 60), (4, 'Webcam', 40), (5, 'Headset', 20);` |
+| Reset the data | `DROP TABLE IF EXISTS inventory;` then re-run the create and insert |
+| Check the data | `SELECT * FROM inventory ORDER BY item_id;` |
+
+## Transactions and Locking
+
+| Purpose | Query |
+|---------|-------|
+| Find the PID of a session | `SELECT pg_backend_pid() AS my_pid;` |
+| Start a transaction | `BEGIN;` |
+| Update a row (takes a row lock) | `UPDATE inventory SET stock = stock - 1 WHERE item_id = 1;` |
+| Release locks and save changes | `COMMIT;` |
+| Release locks and undo changes | `ROLLBACK;` |
+
+## Investigating Locks
+
+| Purpose | Query |
+|---------|-------|
+| Running queries and their states | `SELECT pid, state, wait_event_type, wait_event, pg_blocking_pids(pid) AS blocked_by, left(query, 60) AS query FROM pg_stat_activity WHERE datname = current_database() AND pid <> pg_backend_pid() ORDER BY pid;` |
+| Only blocked sessions and their blockers | `SELECT pid AS waiting_pid, pg_blocking_pids(pid) AS blocked_by_pid, query AS waiting_query FROM pg_stat_activity WHERE cardinality(pg_blocking_pids(pid)) > 0;` |
+| Locks held or awaited | `SELECT l.pid, l.locktype, l.mode, l.granted, l.relation::regclass AS relation, l.transactionid FROM pg_locks l WHERE l.pid <> pg_backend_pid() ORDER BY l.pid, l.granted DESC, l.locktype;` |
+| Waiting and blocking sessions side by side | `SELECT waiting.pid AS waiting_pid, waiting.query AS waiting_query, blocker.pid AS blocking_pid, blocker.query AS blocking_query, blocker.state AS blocking_state FROM pg_stat_activity waiting JOIN pg_stat_activity blocker ON blocker.pid = ANY (pg_blocking_pids(waiting.pid));` |
+| Check the deadlock detection delay | `SHOW deadlock_timeout;` |
+
+## Isolation Levels
+
+| Purpose | Query |
+|---------|-------|
+| Start a transaction at Read Committed | `BEGIN ISOLATION LEVEL READ COMMITTED;` |
+| Start a transaction at Repeatable Read | `BEGIN ISOLATION LEVEL REPEATABLE READ;` |
+| Non-repeatable read: read a row twice | `SELECT stock FROM inventory WHERE item_id = 1;` |
+| Non-repeatable read: change from the other session | `UPDATE inventory SET stock = 50 WHERE item_id = 1;` |
+| Phantom read: range query run twice | `SELECT * FROM inventory WHERE stock BETWEEN 50 AND 150 ORDER BY item_id;` |
+| Phantom read: add a row from the other session | `INSERT INTO inventory (item_id, item_name, stock) VALUES (6, 'Speaker', 75);` |
+
+---
+
