@@ -35,8 +35,6 @@ DBGuard_Learning_Phase_Inchara/
 
 ## Week 2: Building a Strict 2PL Lock Manager in Python
 
-Instead of relying on a database engine, this week I implemented the locking layer myself using Python's `threading` library, to see how Strict 2PL, wait queues and deadlocks work at the programmatic level.
-
 | Part | Task | Status |
 |------|------|--------|
 | 1 | Concept notes (lock table, S vs X locks, Strict 2PL, threads, race conditions, `Lock`, `Condition`) | Done |
