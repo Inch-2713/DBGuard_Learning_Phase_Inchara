@@ -1,30 +1,48 @@
 # DBGuard_Learning_Phase_Inchara
 
-Learning-stage work for **DBGuard**, focused on how databases handle multiple transactions running at the same time while keeping data consistent. The goal is to move beyond definitions and observe real behaviour: atomicity, locking, blocked transactions, deadlocks and isolation levels.
+Learning-stage work for **DBGuard**, focused on how databases handle multiple transactions running at the same time while keeping data consistent. The goal is to move beyond definitions and observe real behaviour: atomicity, locking, blocked transactions, deadlocks and isolation levels, and then to build the concurrency machinery (a lock manager) from scratch.
 
 ## Repository Structure
 
 ```
-DBGuard_Learning_Phase_[YourName]/
+DBGuard_Learning_Phase_Inchara/
 ├── README.md
-└── Week_1/
-    ├── notes.md               # Concept notes, summary, observations, screenshots
-    ├── transactions.py        # SQLite atomicity experiment (rollback vs autocommit)
-    ├── setup.sql              # PostgreSQL table creation and sample data
-    ├── locking.sql            # Locking and blocking experiments
-    ├── deadlock.sql           # Deadlock experiment
-    └── isolation_levels.sql   # Read Committed vs Repeatable Read experiments
+├── Week_1/
+│   ├── notes.md               # Concept notes, summary, observations, screenshots
+|   ├── screenshots/           # Terminal output
+│   ├── transactions.py        # SQLite atomicity experiment (rollback vs autocommit)
+│   ├── setup.sql              # PostgreSQL table creation and sample data
+│   ├── locking.sql            # Locking and blocking experiments
+│   ├── deadlock.sql           # Deadlock experiment
+│   └── isolation_levels.sql   # Read Committed vs Repeatable Read experiments
+└── Week_2/
+    ├── notes.md               # Concept notes, summary, logs, schedule table, observations
+    ├── lock_manager.py        # Custom Strict 2PL Lock Manager (threading)
+    ├── test_simulation.py     # Multithreaded simulation: success, deadlock, starvation
+    └── screenshots/           # Terminal output of the simulations
 ```
 
 ## Week 1: Transactions, Locks and Deadlocks
 
-| Part  | Task | Status |
-|-------|------|--------|
-|   1   | Concept notes (ACID, transaction states, 2PL, deadlocks, isolation levels) | Done |
-|   2   | Summary: ACID, lock scheduling, CATS vs FIFO | Done |
-|   3   | SQLite: transactions and atomicity (`transactions.py`) | Done |
-|   4   | PostgreSQL: blocking and lock investigation (`locking.sql`) | Done |
-|   5   | PostgreSQL: deadlock and transaction schedule (`deadlock.sql`) | Done |
-|   6   | PostgreSQL: isolation levels (`isolation_levels.sql`) | Done |
+| Part | Task | Status |
+|------|------|--------|
+| 1 | Concept notes (ACID, transaction states, 2PL, deadlocks, isolation levels) | Done |
+| 2 | Summary: ACID, lock scheduling, CATS vs FIFO | Done |
+| 3 | SQLite: transactions and atomicity (`transactions.py`) | Done |
+| 4 | PostgreSQL: blocking and lock investigation (`locking.sql`) | Done |
+| 5 | PostgreSQL: deadlock and transaction schedule (`deadlock.sql`) | Done |
+| 6 | PostgreSQL: isolation levels (`isolation_levels.sql`) | Done |
+
+## Week 2: Building a Strict 2PL Lock Manager in Python
+
+Instead of relying on a database engine, this week I implemented the locking layer myself using Python's `threading` library, to see how Strict 2PL, wait queues and deadlocks work at the programmatic level.
+
+| Part | Task | Status |
+|------|------|--------|
+| 1 | Concept notes (lock table, S vs X locks, Strict 2PL, threads, race conditions, `Lock`, `Condition`) | Done |
+| 2 | Summary: Basic vs Strict 2PL, cascading rollbacks, `threading.Condition` | Done |
+| 3 | Lock Manager: lock table, `acquire_lock`, `release_all_locks`, timeout deadlock trap (`lock_manager.py`) | Not started |
+| 4 | Multithreaded simulation: successful schedule, forced deadlock, starvation check (`test_simulation.py`) | Not started |
+| 5 | Terminal output, transaction schedule table and writer-starvation observations (`notes.md`, `screenshots/`) | Not started |
 
 
