@@ -39,7 +39,7 @@ DBGuard_Learning_Phase_Inchara/
 |------|------|--------|
 | 1 | Concept notes (lock table, S vs X locks, Strict 2PL, threads, race conditions, `Lock`, `Condition`) | Done |
 | 2 | Summary: Basic vs Strict 2PL, cascading rollbacks, `threading.Condition` | Done |
-| 3 | Lock Manager: lock table, `acquire_lock`, `release_all_locks`, timeout deadlock trap (`lock_manager.py`) | Not started |
+| 3 | Lock Manager: lock table, `acquire_lock`, `release_all_locks`, timeout deadlock trap (`lock_manager.py`) | In progress |
 | 4 | Multithreaded simulation: successful schedule, forced deadlock, starvation check (`test_simulation.py`) | Not started |
 | 5 | Terminal output, transaction schedule table and writer-starvation observations (`notes.md`, `screenshots/`) | Not started |
 
