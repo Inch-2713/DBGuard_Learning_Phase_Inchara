@@ -8,18 +8,21 @@ Learning-stage work for **DBGuard**, focused on how databases handle multiple tr
 DBGuard_Learning_Phase_Inchara/
 ├── README.md
 ├── Week_1/
-│   ├── notes.md               # Concept notes, summary, observations, screenshots
-|   ├── screenshots/           # Terminal output
-│   ├── transactions.py        # SQLite atomicity experiment (rollback vs autocommit)
-│   ├── setup.sql              # PostgreSQL table creation and sample data
-│   ├── locking.sql            # Locking and blocking experiments
-│   ├── deadlock.sql           # Deadlock experiment
-│   └── isolation_levels.sql   # Read Committed vs Repeatable Read experiments
-└── Week_2/
-    ├── notes.md               # Concept notes, summary, logs, schedule table, observations
-    ├── lock_manager.py        # Custom Strict 2PL Lock Manager (threading)
-    ├── test_simulation.py     # Multithreaded simulation: success, deadlock, starvation
-    └── screenshots/           # Terminal output of the simulations
+│   ├── notes.md               # Concept notes and summary
+│   ├── transactions.py        # SQLite transactions and atomicity
+│   ├── locking.sql            # Blocking and lock investigation
+│   ├── deadlock.sql           # Deadlock and transaction schedule
+│   └── isolation_levels.sql   # Isolation levels
+├── Week_2/
+│   ├── notes.md               # Concept notes, summary, logs, schedule table, observations
+│   ├── lock_manager.py        # Custom Strict 2PL Lock Manager (threading)
+│   ├── test_simulation.py     # Multithreaded simulation: success, deadlock, starvation
+│   └── screenshots/           # Terminal output of the simulations
+└── Week_3/
+    ├── notes.md               # CATS summary, concept notes, reflection answers
+    ├── toy_wfg_des.py         # heapq event queue and Wait-For Graph cycle detection
+    ├── ml_basics.py           # PCA reconstruction error and epsilon-greedy bandit
+    └── screenshots/           # Terminal output of the scripts
 ```
 
 ## Week 1: Transactions, Locks and Deadlocks
