@@ -42,5 +42,12 @@ DBGuard_Learning_Phase_Inchara/
 | 3 | Lock Manager: lock table, `acquire_lock`, `release_all_locks`, timeout deadlock trap (`lock_manager.py`) | Done |
 | 4 | Multithreaded simulation: successful schedule, forced deadlock, starvation check (`test_simulation.py`) | Done |
 
+## Week 3: Contention-Aware Scheduling and ML Basics
 
+| Part | Task | Status |
+|------|------|--------|
+| 1 | Concept notes (DES, Wait-For Graph, CATS, PCA anomaly detection, bandits) | In progress |
+| 2 | Summary: CATS vs FIFO, simulated time vs threads, PCA error, exploration vs exploitation | Not started |
+| 3 | Mini `heapq` event queue and DFS cycle detection (`toy_wfg_des.py`) | Not started |
+| 4 | Toy PCA reconstruction error and epsilon-greedy bandit (`ml_basics.py`) | Not started |
 
