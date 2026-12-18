@@ -50,6 +50,20 @@
   - **Exploration**: trying different actions to gather information, even if they may not be the best.
   - **Exploitation**: choosing the action with the highest estimated average reward.
   - The agent must balance both to maximise long-term reward.
+- **Epsilon-greedy algorithm**: a strategy used to balance exploration and exploitation.
+  - Epsilon (ε) is the probability of exploration.
+  - With probability ε, the agent chooses a random action (exploration).
+  - With probability 1 − ε, the agent chooses the action with the highest estimated reward (exploitation).
+  - A higher epsilon means more exploration, and a lower epsilon means more exploitation.
+  - If ε = 0, the agent never explores and always exploits.
+- **Estimated average reward**: the agent keeps an estimate of the average reward received from each arm.
+
+  $$
+  Q(a) = \frac{\text{Total reward from arm } a}{\text{Number of times arm } a \text{ was selected}}
+  $$
+
+  - Whenever an arm is selected, its estimated average reward is updated using the new reward.
+  - The agent uses these estimates to decide which arm currently looks best.
 
 ---
 
