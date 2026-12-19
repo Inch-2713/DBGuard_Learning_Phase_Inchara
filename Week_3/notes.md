@@ -78,3 +78,18 @@ Week 2 used real threads and `time.sleep()`, so results depend on the OS schedul
 ## PCA reconstruction error and bandits
 Reconstruction error measures how much of a row is lost when it is compressed to the main directions learned from calm data and rebuilt. A large error means the row does not fit the calm pattern. In bandits, exploitation picks the best-known action, while exploration tries others in case an estimate is wrong. Too little exploration can lock in a bad choice; too much wastes steps.
 
+# Toy Event Queue & Wait-For Graph
+
+**1. If you run `toy_wfg_des.py` multiple times, does the event order ever change? Why does this matter when comparing scheduling policies later?**
+
+No, the event order stays the same every time we run the program. The events are predefined with fixed timestamps and event IDs, and a min-heap processes them in chronological order. If two events share the same timestamp (events 4 and 5 are both at t=5.0), the unique `event_id` breaks the tie, so the order is still deterministic. I ran the script three times and got identical output as seen below.
+
+![Multiple runs](screenshots/multiple_runs.png)
+
+This matters because when comparing scheduling policies like FIFO and CATS, both must receive the exact same workload. If the event order changed between runs, any difference in results could come from the randomness and not from the policies, so the comparison would be unfair.
+
+**2. How does a Wait-For Graph detect deadlocks without needing Week 2's 2-second timeout?**
+
+A Wait-For Graph shows which transaction is waiting for which other transaction. An edge `T1 -> T2` means T1 is waiting for a lock held by T2. We use DFS to check whether there is a cycle in the graph. If we reach a transaction that is already in our current DFS path, there is circular waiting, so a deadlock exists. Nobody in the cycle can proceed.
+
+This lets us detect deadlocks immediately, as soon as the waiting edge is added, without waiting for an arbitrary timeout. A timeout can also abort a transaction that is only slow and not deadlocked. However, detecting a deadlock and resolving it are two different things: after detection, the system still has to pick a victim transaction and abort it.
