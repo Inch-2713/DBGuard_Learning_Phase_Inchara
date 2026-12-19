@@ -51,6 +51,6 @@ DBGuard_Learning_Phase_Inchara/
 |------|------|--------|
 | 1 | Concept notes (DES, Wait-For Graph, CATS, PCA anomaly detection, bandits) | Done |
 | 2 | Summary: CATS vs FIFO, simulated time vs threads, PCA error, exploration vs exploitation | Done |
-| 3 | Mini `heapq` event queue and DFS cycle detection (`toy_wfg_des.py`) | In progress |
-| 4 | Toy PCA reconstruction error and epsilon-greedy bandit (`ml_basics.py`) | Not started |
+| 3 | Mini `heapq` event queue and DFS cycle detection (`toy_wfg_des.py`) | Done |
+| 4 | Toy PCA reconstruction error and epsilon-greedy bandit (`ml_basics.py`) | In progress |
 
