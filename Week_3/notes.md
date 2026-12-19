@@ -78,7 +78,7 @@ Week 2 used real threads and `time.sleep()`, so results depend on the OS schedul
 ## PCA reconstruction error and bandits
 Reconstruction error measures how much of a row is lost when it is compressed to the main directions learned from calm data and rebuilt. A large error means the row does not fit the calm pattern. In bandits, exploitation picks the best-known action, while exploration tries others in case an estimate is wrong. Too little exploration can lock in a bad choice; too much wastes steps.
 
-# Toy Event Queue & Wait-For Graph
+# Part 3: Toy Event Queue & Wait-For Graph
 
 **1. If you run `toy_wfg_des.py` multiple times, does the event order ever change? Why does this matter when comparing scheduling policies later?**
 
